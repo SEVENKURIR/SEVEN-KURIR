@@ -605,9 +605,10 @@ function cfBuatTanggal(year, month, day){
 }
 
 function parseBulkCfLine(line, defaultYear){
-  let s = line.trim();
+  // buang format WhatsApp (*tebal*, ~coret~, `kode`) dan karakter tak kelihatan hasil copy-paste
+  let s = line.replace(/[*~`\u200e\u200f\u202a-\u202e]/g, '').replace(/\u00a0/g, ' ').trim();
   if(!s) return null;
-  s = s.replace(/^[=\-•*]+\s*/, '').replace(/\brp\.?\s*(?=\d)/ig, '');
+  s = s.replace(/^[=\-•]+\s*/, '').replace(/\brp\.?\s*(?=\d)/ig, '');
 
   // 1) tanggal dulu (biar angka tahun gak kebaca sebagai nominal)
   let tanggal = null;
@@ -652,7 +653,8 @@ function parseBulkCfLine(line, defaultYear){
   }
 
   // 3) sisanya jadi catatan
-  const catatan = s.replace(/\s+/g, ' ').replace(/^[\s,:;\-–=]+|[\s,:;\-–=]+$/g, '');
+  let catatan = s.replace(/\s+/g, ' ').replace(/^[\s,:;\-–=]+|[\s,:;\-–=]+$/g, '');
+  if(!/[\p{L}\p{N}]/u.test(catatan)) catatan = ''; // sisa cuma simbol = dianggap kosong
   return { raw: line, jumlah, tanggal, catatan, valid: !!jumlah };
 }
 
