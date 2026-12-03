@@ -652,9 +652,20 @@ function renderActivityLog(){
   `).join('') : `<div class="empty-note">Belum ada aktivitas tercatat.</div>`;
 }
 
+// Driver dianggap aktif sekarang kalau hari ini masuk salah satu periode aktifnya (kosong = aktif terus)
+function isDriverActiveNow(d){
+  const today = todayStr();
+  const periods = d.periodeAktif
+    ? Object.values(d.periodeAktif)
+    : [{ dari: d.aktifDari, sampai: d.aktifSampai }];
+  return periods.some(p => (p.dari || '0000-01-01') <= today && (p.sampai || '9999-12-31') >= today);
+}
+
 function populateDriverSelects(){
-  const ids = Object.keys(drivers);
-  const opts = ids.map(id=>`<option value="${id}">${escapeHtml(drivers[id].name)}</option>`).join('');
+  // Driver aktif di atas, yang udah nonaktif di bawah. Urutan di dalam tiap grup tetap sama kayak sebelumnya.
+  const all = Object.keys(drivers);
+  const ids = [...all.filter(id=>isDriverActiveNow(drivers[id])), ...all.filter(id=>!isDriverActiveNow(drivers[id]))];
+  const opts = ids.map(id=>`<option value="${id}">${escapeHtml(drivers[id].name)}${isDriverActiveNow(drivers[id]) ? '' : ' (nonaktif)'}</option>`).join('');
   ['orderDriver','setoranDriver','bulkOrderDriver','manageOrderDriver','trenDriverSelect','riwayatSetoranDriver'].forEach(elId=>{
     const el = document.getElementById(elId);
     const prev = el.value;
