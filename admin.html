@@ -403,7 +403,7 @@
 function rupiah(n){ return 'Rp' + Math.round(n||0).toLocaleString('id-ID'); }
 const BULAN_SHORT = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
-function todayStr(){ return new Date().toISOString().slice(0,10); }
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function formatTgl(iso){ const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; }
 function flash(el){ el.style.display='block'; setTimeout(()=> el.style.display='none', 2500); }
 

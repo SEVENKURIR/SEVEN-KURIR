@@ -113,7 +113,7 @@ const BULAN_NAMES = ['Januari','Februari','Maret','April','Mei','Juni','Juli','A
 
 function rupiah(n){ return 'Rp' + Math.round(n||0).toLocaleString('id-ID'); }
 function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
-function todayStr(){ return new Date().toISOString().slice(0,10); }
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function formatTgl(iso){ const [y,m,d] = iso.split('-'); return `${d}/${m}/${y}`; }
 
 let drivers = {};
@@ -258,8 +258,9 @@ function getPeriodeKini(driverId){
   let startDate = null;
   if(list.length){
     const lastSampai = list.map(s=>s.sampaiTanggal).sort().pop();
-    const d = new Date(lastSampai + 'T00:00:00');
-    d.setDate(d.getDate() + 1);
+    // pakai UTC murni biar gak geser sehari di zona WITA
+    const d = new Date(lastSampai + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + 1);
     startDate = d.toISOString().slice(0,10);
   }
   return orderArray(driverId)

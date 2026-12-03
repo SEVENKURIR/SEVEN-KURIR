@@ -1,4 +1,4 @@
-const CACHE_NAME = 'seven-kurir-v2';
+const CACHE_NAME = 'seven-kurir-v3';
 const PRECACHE_URLS = [
   'index.html',
   'admin.html',

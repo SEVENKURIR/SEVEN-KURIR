@@ -14,7 +14,10 @@
     },
     "activityLog": {
       ".read": "auth != null && (auth.uid === 'BKAhNYWwNFbHe5QkYGraNPpmYBe2' || auth.uid === 'DCr45UTPgzNR4PCG7Ouv7XgwdXE3')",
-      ".write": "auth != null && (auth.uid === 'BKAhNYWwNFbHe5QkYGraNPpmYBe2' || auth.uid === 'DCr45UTPgzNR4PCG7Ouv7XgwdXE3')"
+      ".write": "auth != null && (auth.uid === 'BKAhNYWwNFbHe5QkYGraNPpmYBe2' || auth.uid === 'DCr45UTPgzNR4PCG7Ouv7XgwdXE3')",
+      "$logId": {
+        ".write": "auth != null && !data.exists()"
+      }
     },
     "persenHistory": {
       ".read": "auth != null",
@@ -26,7 +29,10 @@
     },
     "loginHistory": {
       ".read": "auth != null && (auth.uid === 'BKAhNYWwNFbHe5QkYGraNPpmYBe2' || auth.uid === 'DCr45UTPgzNR4PCG7Ouv7XgwdXE3')",
-      ".write": "auth != null && (auth.uid === 'BKAhNYWwNFbHe5QkYGraNPpmYBe2' || auth.uid === 'DCr45UTPgzNR4PCG7Ouv7XgwdXE3')"
+      ".write": "auth != null && (auth.uid === 'BKAhNYWwNFbHe5QkYGraNPpmYBe2' || auth.uid === 'DCr45UTPgzNR4PCG7Ouv7XgwdXE3')",
+      "$logId": {
+        ".write": "auth != null && !data.exists()"
+      }
     },
     "utang": {
       ".read": "auth != null && auth.uid === 'DCr45UTPgzNR4PCG7Ouv7XgwdXE3'",
