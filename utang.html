@@ -152,6 +152,52 @@
         <input type="text" id="cfCatatan" placeholder="Contoh: Beli bensin">
       </div>
       <button class="btn btn-primary btn-block" id="btnAddCashflow" style="margin-bottom:18px;">+ Catat Pengeluaran</button>
+
+      <!-- ==== Input Pengeluaran Massal ==== -->
+      <div class="card" style="box-shadow:none; border:1px solid var(--line); margin-bottom:20px;">
+        <div class="section-head"><h2 style="font-size:16px;">Input Pengeluaran Massal</h2></div>
+        <div class="section-desc">
+          Paste langsung dari catatan WhatsApp, contoh:<br>
+          <span class="mono" style="font-size:12px;">51 gado²</span><br>
+          <span class="mono" style="font-size:12px;">50 uang hilang</span><br>
+          <span class="mono" style="font-size:12px;">3 air gelas</span><br>
+          <span class="mono" style="font-size:12px;">= 104K 29 November</span><br>
+          Angka tanpa satuan dianggap <b>ribuan</b> (51 = Rp51.000). Baris <span class="mono">= total tanggal</span> jadi tanggal buat semua baris di atasnya, sekaligus dicocokin sama jumlahnya. Format satu baris juga bisa: <span class="mono">Pertamini 50K 21 September</span>. Kategori ditebak dari kata kunci, bisa diubah per baris di preview.
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Kategori Default</label>
+            <select id="cfBulkKategori"></select>
+          </div>
+          <div class="field">
+            <label>Jenis Default</label>
+            <select id="cfBulkJenis">
+              <option value="wajib">Wajib</option>
+              <option value="seharihari" selected>Sehari-hari</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Tanggal Default</label>
+            <input type="date" id="cfBulkTanggal">
+          </div>
+          <div class="field">
+            <label>Tahun Default</label>
+            <select id="cfBulkTahun"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Paste Data Pengeluaran</label>
+          <textarea id="cfBulkText" rows="6" placeholder="Pertamini 50K 21 September&#10;Le Mineral 4.000 21/9&#10;Kobar 13rb" style="width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:11px 13px; border-radius:10px; font-size:13.5px; font-family:'JetBrains Mono', monospace; resize:vertical;"></textarea>
+        </div>
+        <button class="btn btn-outline btn-block" id="btnCfBulkPreview">Preview</button>
+        <div id="cfBulkPreviewResult" style="margin-top:14px;"></div>
+        <button class="btn btn-primary btn-block" id="btnCfBulkSave" style="display:none; margin-top:12px;">Simpan Semua</button>
+        <div class="success-msg" id="cfBulkSuccess">Pengeluaran massal tersimpan.</div>
+        <div class="error-msg" id="cfBulkError">Gagal menyimpan.</div>
+      </div>
+
       <div id="cashflowList"></div>
     </div>
   </section>
@@ -219,8 +265,25 @@ const KATEGORI_WARNA = {
   'Tagihan Wajib':'#A855F7', 'Kesehatan':'#EC4899', 'Lainnya':'#6B7280'
 };
 function populateKategoriSelect(){
-  const sel = document.getElementById('cfKategori');
-  sel.innerHTML = KATEGORI_KELUAR.map(k=>`<option value="${k}">${k}</option>`).join('');
+  const optsKat = KATEGORI_KELUAR.map(k=>`<option value="${k}">${k}</option>`).join('');
+  document.getElementById('cfKategori').innerHTML = optsKat;
+  const bulkSel = document.getElementById('cfBulkKategori');
+  const prev = bulkSel.value;
+  bulkSel.innerHTML = optsKat;
+  if(KATEGORI_KELUAR.includes(prev)) bulkSel.value = prev;
+}
+function initCfBulkDefaults(){
+  const tgl = document.getElementById('cfBulkTanggal');
+  if(!tgl.value) tgl.value = todayStr();
+  const sel = document.getElementById('cfBulkTahun');
+  if(sel.options.length) return;
+  const now = new Date();
+  for(let y = now.getFullYear()-2; y <= now.getFullYear()+1; y++){
+    const opt = document.createElement('option');
+    opt.value = y; opt.textContent = y;
+    if(y === now.getFullYear()) opt.selected = true;
+    sel.appendChild(opt);
+  }
 }
 
 /* ===== AUTH ===== */
@@ -311,6 +374,7 @@ function attachListeners(){
   document.getElementById('cfTanggal').value = todayStr();
   document.getElementById('filterStatusUtang').addEventListener('change', renderUtang);
   populateKategoriSelect();
+  initCfBulkDefaults();
 
   db.ref('utang').on('value', snap=>{
     utangData = snap.val() || {};
@@ -524,6 +588,252 @@ function renderCashflow(){
 
   updateCharts(list);
 }
+
+/* ===== Input Pengeluaran Massal ===== */
+const BULAN_MAP = {
+  jan:1, januari:1, feb:2, februari:2, mar:3, maret:3, apr:4, april:4,
+  mei:5, jun:6, juni:6, jul:7, juli:7, agu:8, agt:8, agustus:8,
+  sep:9, sept:9, september:9, okt:10, oktober:10, nov:11, november:11, des:12, desember:12
+};
+let bulkCfRows = [];
+
+function cfBuatTanggal(year, month, day){
+  if(!(month>=1 && month<=12 && day>=1 && day<=31)) return null;
+  const d = new Date(year, month-1, day);
+  if(d.getMonth() !== month-1) return null; // misal 31 Februari
+  return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+}
+
+function parseBulkCfLine(line, defaultYear){
+  let s = line.trim();
+  if(!s) return null;
+  s = s.replace(/^[=\-•*]+\s*/, '').replace(/\brp\.?\s*(?=\d)/ig, '');
+
+  // 1) tanggal dulu (biar angka tahun gak kebaca sebagai nominal)
+  let tanggal = null;
+  for(const dm of s.matchAll(/(\d{1,2})\s+([A-Za-z]+)\.?(?:\s+(\d{4}))?/g)){
+    const bulanNum = BULAN_MAP[dm[2].toLowerCase()];
+    if(!bulanNum) continue;
+    const t = cfBuatTanggal(dm[3] ? parseInt(dm[3],10) : defaultYear, bulanNum, parseInt(dm[1],10));
+    if(t){ tanggal = t; s = s.replace(dm[0], ' '); break; }
+  }
+  if(!tanggal){
+    let dm = s.match(/(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/);
+    if(!dm) dm = s.match(/(\d{1,2})\/(\d{1,2})(?!\d)/);
+    if(dm){
+      let year = dm[3] ? parseInt(dm[3],10) : defaultYear;
+      if(year < 100) year += 2000;
+      const t = cfBuatTanggal(year, parseInt(dm[2],10), parseInt(dm[1],10));
+      if(t){ tanggal = t; s = s.replace(dm[0], ' '); }
+    }
+  }
+
+  // 2) nominal
+  let jumlah = null;
+  let m = s.match(/(\d+(?:[.,]\d+)?)\s*(jt|juta|rb|ribu|k)\b/i);
+  if(m){
+    const mult = /^(jt|juta)$/i.test(m[2]) ? 1000000 : 1000;
+    jumlah = Math.round(parseFloat(m[1].replace(',', '.')) * mult);
+    s = s.replace(m[0], ' ');
+  } else {
+    m = s.match(/(\d{1,3}(?:\.\d{3})+)(?!\d)/);
+    if(m){
+      jumlah = parseInt(m[1].replace(/\./g,''), 10);
+      s = s.replace(m[0], ' ');
+    } else {
+      m = s.match(/(\d{4,})/);
+      if(m){ jumlah = parseInt(m[1], 10); s = s.replace(m[0], ' '); }
+      else {
+        // angka polos di awal baris (1-3 digit) = ribuan, gaya catatan WhatsApp: "51 gado"
+        m = s.match(/^\s*(\d{1,3})(?=\s)/);
+        if(m){ jumlah = parseInt(m[1], 10) * 1000; s = s.replace(m[0], ' '); }
+      }
+    }
+  }
+
+  // 3) sisanya jadi catatan
+  const catatan = s.replace(/\s+/g, ' ').replace(/^[\s,:;\-–=]+|[\s,:;\-–=]+$/g, '');
+  return { raw: line, jumlah, tanggal, catatan, valid: !!jumlah };
+}
+
+function cfDupKey(tanggal, jumlah, catatan){
+  return `${tanggal}|${Number(jumlah)}|${(catatan||'').trim().toLowerCase()}`;
+}
+
+// Tebakan kategori dari kata kunci (cuma tebakan awal — bisa diubah per baris di preview)
+const KATEGORI_KATA_KUNCI = [
+  ['Transportasi', ['pertamina','pertamini','bensin','parkir','ojek']],
+  ['Kebutuhan Pribadi', ['liquid','cartridge']],
+  ['Makanan dan Minuman', ['makan','gado','air','pilus','minum','kopi','mineral','kobar']]
+];
+function tebakKategori(catatan, fallback){
+  const t = (catatan||'').toLowerCase();
+  for(const [kat, kata] of KATEGORI_KATA_KUNCI){
+    if(kata.some(k=>t.includes(k))) return kat;
+  }
+  return fallback;
+}
+
+// Baris "= 115K 29 November" (nominal + tanggal tanpa catatan) = total + tanggal buat baris-baris di atasnya
+function buildBulkCfRows(text, defaultYear, defaultTanggal, defaultKategori, defaultJenis, existingKeys){
+  const lines = text.split('\n').map(l=>l.trim()).filter(l=>l.length>0);
+  const rows = [];
+  let pending = [];
+  lines.forEach(line=>{
+    const r = parseBulkCfLine(line, defaultYear);
+    if(r.valid && !r.catatan && r.tanggal && pending.length){
+      const jumlahItem = pending.reduce((s,x)=>s+x.jumlah, 0);
+      pending.forEach(x=>{ if(!x.tanggalEksplisit) x.tanggal = r.tanggal; });
+      rows.push({ type:'total', raw: line, tanggal: r.tanggal, totalTertulis: r.jumlah, jumlahItem, cocok: jumlahItem === r.jumlah });
+      pending = [];
+      return;
+    }
+    if(r.valid){
+      r.type = 'item';
+      r.tanggalEksplisit = !!r.tanggal;
+      r.jenis = defaultJenis;
+      pending.push(r);
+    }
+    rows.push(r);
+  });
+  const seen = new Set();
+  rows.forEach(r=>{
+    if(r.type !== 'item') return;
+    if(!r.tanggal) r.tanggal = defaultTanggal;
+    r.kategori = tebakKategori(r.catatan, defaultKategori);
+    const k = cfDupKey(r.tanggal, r.jumlah, r.catatan);
+    r.dup = existingKeys.has(k) || seen.has(k);
+    seen.add(k);
+    r.include = !r.dup;
+  });
+  return rows;
+}
+
+document.getElementById('btnCfBulkPreview').addEventListener('click', ()=>{
+  const existing = new Set(Object.values(cashflow).map(c=> cfDupKey(c.tanggal, c.jumlah, c.catatan)));
+  bulkCfRows = buildBulkCfRows(
+    document.getElementById('cfBulkText').value,
+    parseInt(document.getElementById('cfBulkTahun').value, 10),
+    document.getElementById('cfBulkTanggal').value || todayStr(),
+    document.getElementById('cfBulkKategori').value,
+    document.getElementById('cfBulkJenis').value,
+    existing
+  );
+  renderBulkCfPreview();
+});
+
+function setBulkCf(i, field, val){
+  if(!bulkCfRows[i]) return;
+  bulkCfRows[i][field] = val;
+  renderBulkCfPreview();
+}
+
+function renderBulkCfPreview(){
+  const wrap = document.getElementById('cfBulkPreviewResult');
+  const btnSave = document.getElementById('btnCfBulkSave');
+  if(!bulkCfRows.length){
+    wrap.innerHTML = `<div class="empty-note">Belum ada baris yang di-paste.</div>`;
+    btnSave.style.display = 'none';
+    return;
+  }
+  const valid = bulkCfRows.filter(r=>r.type==='item');
+  const invalidCount = bulkCfRows.filter(r=>r.type!=='total' && !r.valid).length;
+  const dupCount = valid.filter(r=>r.dup).length;
+  const terpilih = valid.filter(r=>r.include);
+  const totalTerpilih = terpilih.reduce((s,r)=>s+r.jumlah, 0);
+
+  const rowsHtml = bulkCfRows.map((r,i)=>{
+    if(r.type === 'total'){
+      return `
+      <div class="list-row" style="background:var(--surface-soft);">
+        <div>
+          <div class="l-title">Total ${formatTgl(r.tanggal)}: ${rupiah(r.totalTertulis)}</div>
+          <div class="l-sub" style="${r.cocok ? 'color:var(--green);' : 'color:var(--orange);'}">${r.cocok ? '✅ Cocok sama jumlah baris di atasnya' : '⚠️ Jumlah baris di atasnya ' + rupiah(r.jumlahItem) + ' (selisih ' + rupiah(Math.abs(r.totalTertulis - r.jumlahItem)) + ') — cek ada baris yang salah baca'}</div>
+        </div>
+      </div>`;
+    }
+    if(!r.valid){
+      return `
+      <div class="list-row">
+        <div>
+          <div class="l-title">${escapeHtml(r.raw)}</div>
+          <div class="l-sub" style="color:var(--danger);">Nominal nggak kebaca — bakal dilewatin</div>
+        </div>
+        <div>❌</div>
+      </div>`;
+    }
+    return `
+    <div class="list-row" style="flex-direction:column; align-items:stretch; gap:8px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+        <label style="display:flex; gap:8px; align-items:flex-start; cursor:pointer;">
+          <input type="checkbox" ${r.include ? 'checked' : ''} onchange="setBulkCf(${i},'include',this.checked)" style="margin-top:3px; flex-shrink:0;">
+          <div>
+            <div class="l-title">${escapeHtml(r.catatan || 'Pengeluaran')}</div>
+            <div class="l-sub">${formatTgl(r.tanggal)}</div>
+            ${r.dup ? `<div class="l-sub" style="color:var(--orange);">⚠️ Sudah ada / dobel di list ini — default nggak ikut disimpan</div>` : ''}
+          </div>
+        </label>
+        <div class="l-amount keluar">-${rupiah(r.jumlah)}</div>
+      </div>
+      <div class="field-row" style="gap:8px;">
+        <div class="field" style="margin-bottom:0;">
+          <select onchange="setBulkCf(${i},'kategori',this.value)">
+            ${KATEGORI_KELUAR.map(k=>`<option value="${k}" ${r.kategori===k?'selected':''}>${k}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <select onchange="setBulkCf(${i},'jenis',this.value)">
+            <option value="wajib" ${r.jenis==='wajib'?'selected':''}>Wajib</option>
+            <option value="seharihari" ${r.jenis==='seharihari'?'selected':''}>Sehari-hari</option>
+          </select>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  wrap.innerHTML = `
+    <div class="section-desc" style="margin-bottom:8px; margin-top:0;">
+      ${valid.length} baris kebaca${invalidCount ? ', ' + invalidCount + ' gagal (dilewatin)' : ''}${dupCount ? `, <span style="color:var(--orange); font-weight:600;">${dupCount} kemungkinan dobel</span>` : ''}
+      · Terpilih ${terpilih.length} · Total <b class="mono">${rupiah(totalTerpilih)}</b>
+    </div>
+    ${rowsHtml}`;
+  btnSave.textContent = `Simpan ${terpilih.length} Pengeluaran`;
+  btnSave.style.display = terpilih.length ? 'block' : 'none';
+}
+
+document.getElementById('btnCfBulkSave').addEventListener('click', async ()=>{
+  const rows = bulkCfRows.filter(r=>r.type==='item' && r.include);
+  if(!rows.length) return;
+  const btn = document.getElementById('btnCfBulkSave');
+  const errEl = document.getElementById('cfBulkError');
+  errEl.style.display = 'none';
+  btn.disabled = true;
+  const labelAwal = btn.textContent;
+  btn.textContent = 'Menyimpan...';
+
+  const updates = {};
+  rows.forEach(r=>{
+    const key = db.ref('cashflowAdmin').push().key;
+    updates[`cashflowAdmin/${key}`] = {
+      jumlah: r.jumlah, tanggal: r.tanggal, catatan: r.catatan || '', kategori: r.kategori, jenis: r.jenis
+    };
+  });
+  try{
+    await db.ref().update(updates);
+    document.getElementById('cfBulkText').value = '';
+    bulkCfRows = [];
+    document.getElementById('cfBulkPreviewResult').innerHTML = '';
+    btn.style.display = 'none';
+    flash(document.getElementById('cfBulkSuccess'));
+  }catch(err){
+    console.error(err);
+    errEl.textContent = 'Gagal menyimpan: ' + err.message;
+    errEl.style.display = 'block';
+    btn.textContent = labelAwal;
+  }finally{
+    btn.disabled = false;
+  }
+});
 
 /* ===== Chart Tren Bulanan + Breakdown Kategori ===== */
 let trenPengeluaranInstance = null;
