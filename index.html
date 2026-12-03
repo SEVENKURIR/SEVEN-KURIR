@@ -390,6 +390,14 @@ function renderTopDriverSpotlight(driverIds, bulan, tahun){
 
   if(!ranking.length){ wrap.innerHTML = ''; return; }
   const top = ranking[0];
+  const medals = ['🥈','🥉'];
+  const runners = ranking.slice(1, 3).map((r,i)=>`
+        <div class="spotlight-runner">
+          <div class="spotlight-runner-medal">${medals[i]}</div>
+          <div class="spotlight-runner-rank">#${i+2}</div>
+          <div class="spotlight-runner-name">${escapeHtml(r.name)}</div>
+          <div class="spotlight-runner-amount">${rupiah(r.total)}</div>
+        </div>`).join('');
 
   wrap.innerHTML = `
     <div class="spotlight-card">
@@ -399,6 +407,7 @@ function renderTopDriverSpotlight(driverIds, bulan, tahun){
       <div class="spotlight-name">${escapeHtml(top.name)}</div>
       <div class="spotlight-amount">${rupiah(top.total)}</div>
       <div class="spotlight-sub">Pendapatan tertinggi bulan ini di Seven Kurir</div>
+      ${runners ? `<div class="spotlight-runners">${runners}</div>` : ''}
       <div class="spotlight-tip">Belum termasuk tip dari customer</div>
     </div>
   `;
