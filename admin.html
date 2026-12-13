@@ -315,43 +315,6 @@
     </div>
   </section>
 
-<!-- ==== Tren Orderan per Driver ==== -->
-  <section class="section" style="padding-top:0;">
-    <div class="card">
-      <div class="section-head"><h2>Tren Orderan per Driver</h2></div>
-      <div class="section-desc">Total pendapatan 6 bulan terakhir buat 1 driver — kepake buat liat progress dia naik/turun.</div>
-      <div class="field">
-        <label>Driver</label>
-        <select id="trenDriverSelect"></select>
-      </div>
-      <canvas id="trenDriverChart" height="220"></canvas>
-    </div>
-  </section>
-
-<!-- ==== Heatmap Orderan ==== -->
-  <section class="section" style="padding-top:0;">
-    <div class="card">
-      <div class="section-head">
-        <h2>Heatmap Orderan</h2>
-        <div class="filter-bar">
-          <select id="heatmapBulan"></select>
-          <select id="heatmapTahun"></select>
-        </div>
-      </div>
-      <div class="section-desc">Semakin gelap warnanya, semakin gede total orderan hari itu (semua driver).</div>
-      <div class="heatmap-grid" id="heatmapGrid"></div>
-      <div class="heatmap-legend">
-        <span>Sepi</span>
-        <div class="sq" style="background:var(--line);"></div>
-        <div class="sq" style="background:var(--gold-1);"></div>
-        <div class="sq" style="background:var(--gold-2);"></div>
-        <div class="sq" style="background:var(--gold-3);"></div>
-        <div class="sq" style="background:var(--gold-4);"></div>
-        <span>Ramai</span>
-      </div>
-    </div>
-  </section>
-
 <!-- ==== Pengumuman ==== -->
   <section class="section" style="padding-top:0;">
     <div class="card">
@@ -365,17 +328,6 @@
         <button class="btn btn-danger" id="btnClearPengumuman">Hapus</button>
       </div>
       <div class="success-msg" id="pengumumanSuccess">Pengumuman tersimpan.</div>
-    </div>
-  </section>
-
-<!-- ==== Analisis Hari ==== -->
-  <section class="section" style="padding-top:0;">
-    <div class="card">
-      <div class="section-head"><h2>Analisis Hari Ramai/Sepi</h2></div>
-      <div class="section-desc">Rata-rata nominal per orderan, dikelompokkan per hari dalam seminggu (semua driver, semua waktu).</div>
-      <div id="analisisHariResult"><div class="skeleton-row"><div class="skel" style="width:45%; height:14px;"></div><div class="skel" style="width:60px; height:14px;"></div></div>
-      <div class="skeleton-row"><div class="skel" style="width:60%; height:14px;"></div><div class="skel" style="width:60px; height:14px;"></div></div>
-      <div class="skeleton-row"><div class="skel" style="width:38%; height:14px;"></div><div class="skel" style="width:60px; height:14px;"></div></div></div>
     </div>
   </section>
 
@@ -396,11 +348,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="firebase-config.js"></script>
 <script>
 function rupiah(n){ return 'Rp' + Math.round(n||0).toLocaleString('id-ID'); }
-const BULAN_SHORT = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function formatTgl(iso){ const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; }
@@ -511,7 +461,6 @@ function attachListeners(){
   document.getElementById('orderTanggal').value = todayStr();
   document.getElementById('setoranSampai').value = todayStr();
   initBulkTahunSelect();
-  initHeatmapFilters();
 
   db.ref('drivers').on('value', snap=>{
     drivers = snap.val() || {};
@@ -524,9 +473,6 @@ function attachListeners(){
     renderRecentOrders();
     updateSetoranPreview();
     renderManageOrderList();
-    renderAnalisisHari();
-    renderTrenDriverChart();
-    renderHeatmap();
   });
   db.ref('setoran').on('value', snap=>{
     setoranData = snap.val() || {};
@@ -579,46 +525,6 @@ document.getElementById('btnClearPengumuman')?.addEventListener('click', ()=>{
   document.getElementById('pengumumanText').value = '';
 });
 
-/* ===== Analisis Hari Ramai/Sepi ===== */
-function renderAnalisisHari(){
-  const wrap = document.getElementById('analisisHariResult');
-  if(!wrap) return;
-  const HARI_NAMES = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
-  const totalPerHari = [0,0,0,0,0,0,0];
-  const countPerHari = [0,0,0,0,0,0,0];
-  Object.values(orders).forEach(driverOrders=>{
-    Object.values(driverOrders).forEach(o=>{
-      const d = new Date(o.tanggal + 'T00:00:00');
-      const hari = d.getDay();
-      totalPerHari[hari] += Number(o.nominal || 0);
-      countPerHari[hari]++;
-    });
-  });
-  const avgPerHari = totalPerHari.map((t,i)=> countPerHari[i] ? t/countPerHari[i] : 0);
-  const hasData = avgPerHari.some(v=>v>0);
-  if(!hasData){ wrap.innerHTML = `<div class="empty-note">Belum cukup data buat dianalisis.</div>`; return; }
-  let maxIdx = 0, minIdx = 0;
-  avgPerHari.forEach((v,i)=>{
-    if(v > avgPerHari[maxIdx]) maxIdx = i;
-    if(countPerHari[i] > 0 && (countPerHari[minIdx]===0 || v < avgPerHari[minIdx])) minIdx = i;
-  });
-  wrap.innerHTML = `
-    <div class="list-row">
-      <div>
-        <div class="l-title">📈 Hari Paling Rame</div>
-        <div class="l-sub">${HARI_NAMES[maxIdx]} · rata-rata per orderan</div>
-      </div>
-      <div class="l-amount hivis">${rupiah(avgPerHari[maxIdx])}</div>
-    </div>
-    <div class="list-row">
-      <div>
-        <div class="l-title">📉 Hari Paling Sepi</div>
-        <div class="l-sub">${HARI_NAMES[minIdx]} · rata-rata per orderan</div>
-      </div>
-      <div class="l-amount orange">${rupiah(avgPerHari[minIdx])}</div>
-    </div>
-  `;
-}
 function logActivity(aksi){
   const admin = (auth.currentUser && auth.currentUser.email) || 'Admin';
   db.ref('activityLog').push({ waktu: Date.now(), admin, aksi });
@@ -665,7 +571,7 @@ function populateDriverSelects(){
   const all = Object.keys(drivers);
   const ids = [...all.filter(id=>isDriverActiveNow(drivers[id])), ...all.filter(id=>!isDriverActiveNow(drivers[id]))];
   const opts = ids.map(id=>`<option value="${id}">${escapeHtml(drivers[id].name)}${isDriverActiveNow(drivers[id]) ? '' : ' (nonaktif)'}</option>`).join('');
-  ['orderDriver','setoranDriver','bulkOrderDriver','manageOrderDriver','trenDriverSelect','riwayatSetoranDriver'].forEach(elId=>{
+  ['orderDriver','setoranDriver','bulkOrderDriver','manageOrderDriver','riwayatSetoranDriver'].forEach(elId=>{
     const el = document.getElementById(elId);
     const prev = el.value;
     el.innerHTML = opts || '<option value="">Belum ada driver</option>';
@@ -675,7 +581,6 @@ function populateDriverSelects(){
   const prevSearch = searchEl.value;
   searchEl.innerHTML = '<option value="">Semua Driver</option>' + opts;
   if(ids.includes(prevSearch)) searchEl.value = prevSearch;
-  renderTrenDriverChart();
   renderRiwayatSetoran();
 }
 
@@ -703,8 +608,11 @@ document.getElementById('btnAddDriver').addEventListener('click', ()=>{
 /* ===== Kelola Driver ===== */
 function renderDriverManage(){
   const wrap = document.getElementById('driverManageList');
-  const ids = Object.keys(drivers);
-  wrap.innerHTML = ids.length ? ids.map(id=>{
+  const all = Object.keys(drivers);
+  const aktif = all.filter(id=>isDriverActiveNow(drivers[id]));
+  const nonaktif = all.filter(id=>!isDriverActiveNow(drivers[id]));
+
+  const renderOne = (id, isAktif)=>{
     const d = drivers[id];
     const periods = d.periodeAktif
       ? Object.entries(d.periodeAktif)
@@ -719,10 +627,14 @@ function renderDriverManage(){
       </div>
     `).join('');
 
+    const badge = isAktif
+      ? '<span style="font-size:10px; font-weight:700; padding:2px 8px; border-radius:999px; background:rgba(22,163,74,0.12); color:var(--green); margin-left:8px;">AKTIF</span>'
+      : '<span style="font-size:10px; font-weight:700; padding:2px 8px; border-radius:999px; background:rgba(120,120,120,0.14); color:var(--muted); margin-left:8px;">NONAKTIF</span>';
+
     return `
-    <div class="list-row" style="flex-direction:column; align-items:stretch; gap:8px;">
+    <div class="list-row" style="flex-direction:column; align-items:stretch; gap:8px;${isAktif ? '' : ' opacity:0.72;'}">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <div class="l-title">${escapeHtml(d.name)}</div>
+        <div class="l-title">${escapeHtml(d.name)}${badge}</div>
         <div style="display:flex; align-items:center; gap:8px;">
           <input type="number" value="${d.persen ?? 15}" style="width:64px; padding:6px 8px; border:1px solid var(--line); border-radius:8px; font-size:12.5px;" onchange="updateDriverPersen('${id}', this.value)">
           <span style="font-size:12px; color:var(--muted);">%</span>
@@ -738,7 +650,22 @@ function renderDriverManage(){
       </div>
       <div style="font-size:10.5px; color:var(--muted);">${renderPersenHistoryLine(id)}</div>
     </div>`;
-  }).join('') : `<div class="empty-note">Belum ada driver.</div>`;
+  };
+
+  const groupHead = (label, n, color)=>`
+    <div style="position:sticky; top:0; z-index:1; background:var(--surface); padding:10px 0 6px; font-size:11px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; color:${color};">
+      ${label} <span style="color:var(--muted); font-weight:600;">(${n})</span>
+    </div>`;
+
+  if(!all.length){ wrap.innerHTML = `<div class="empty-note">Belum ada driver.</div>`; return; }
+  let html = '';
+  html += groupHead('Driver Aktif', aktif.length, 'var(--green)');
+  html += aktif.length ? aktif.map(id=>renderOne(id,true)).join('') : `<div class="empty-note">Tidak ada driver aktif sekarang.</div>`;
+  if(nonaktif.length){
+    html += groupHead('Driver Nonaktif', nonaktif.length, 'var(--muted)');
+    html += nonaktif.map(id=>renderOne(id,false)).join('');
+  }
+  wrap.innerHTML = html;
 }
 function updateDriverPeriode(driverId, periodeKey, field, val){
   const nama = drivers[driverId] ? drivers[driverId].name : driverId;
@@ -1225,94 +1152,6 @@ document.getElementById('btnBulkSave').addEventListener('click', ()=>{
     flash(document.getElementById('bulkSaveSuccess'));
   });
 });
-
-/* ===== Heatmap Orderan ===== */
-function initHeatmapFilters(){
-  const selBulan = document.getElementById('heatmapBulan');
-  const selTahun = document.getElementById('heatmapTahun');
-  const now = new Date();
-  const BULAN_FULL = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-  BULAN_FULL.forEach((b,i)=>{
-    const opt = document.createElement('option');
-    opt.value = i+1; opt.textContent = b;
-    if(i+1 === now.getMonth()+1) opt.selected = true;
-    selBulan.appendChild(opt);
-  });
-  for(let y = now.getFullYear()-2; y <= now.getFullYear()+1; y++){
-    const opt = document.createElement('option');
-    opt.value = y; opt.textContent = y;
-    if(y === now.getFullYear()) opt.selected = true;
-    selTahun.appendChild(opt);
-  }
-  selBulan.addEventListener('change', renderHeatmap);
-  selTahun.addEventListener('change', renderHeatmap);
-}
-function renderHeatmap(){
-  const wrap = document.getElementById('heatmapGrid');
-  if(!wrap) return;
-  const bulan = parseInt(document.getElementById('heatmapBulan').value, 10);
-  const tahun = parseInt(document.getElementById('heatmapTahun').value, 10);
-  if(!bulan || !tahun) return;
-
-  const prefix = `${tahun}-${String(bulan).padStart(2,'0')}`;
-  const totalPerHari = {};
-  Object.values(orders).forEach(driverOrders=>{
-    Object.values(driverOrders || {}).forEach(o=>{
-      if(o.tanggal && o.tanggal.startsWith(prefix)){
-        totalPerHari[o.tanggal] = (totalPerHari[o.tanggal] || 0) + Number(o.nominal||0);
-      }
-    });
-  });
-
-  const lastDay = new Date(tahun, bulan, 0).getDate();
-  const firstDow = new Date(tahun, bulan-1, 1).getDay(); // 0=Minggu
-  const maxVal = Math.max(1, ...Object.values(totalPerHari));
-
-  let html = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map(d=>`<div style="text-align:center; font-size:9.5px; color:var(--muted); font-weight:700;">${d}</div>`).join('');
-  for(let i=0;i<firstDow;i++) html += `<div class="heatmap-day empty"></div>`;
-  for(let d=1; d<=lastDay; d++){
-    const dateStr = `${prefix}-${String(d).padStart(2,'0')}`;
-    const val = totalPerHari[dateStr] || 0;
-    const ratio = val / maxVal;
-    let bg = 'var(--line)';
-    if(ratio > 0.75) bg = 'var(--gold-4)';
-    else if(ratio > 0.5) bg = 'var(--gold-3)';
-    else if(ratio > 0.25) bg = 'var(--gold-2)';
-    else if(ratio > 0) bg = 'var(--gold-1)';
-    const textColor = ratio > 0.5 ? '#fff' : 'var(--text)';
-    html += `<div class="heatmap-day" style="background:${bg}; color:${textColor};" title="${formatTgl(dateStr)}: ${rupiah(val)}">${d}</div>`;
-  }
-  wrap.innerHTML = html;
-}
-
-/* ===== Tren Orderan per Driver ===== */
-let trenChartInstance = null;
-document.getElementById('trenDriverSelect').addEventListener('change', renderTrenDriverChart);
-function renderTrenDriverChart(){
-  const canvas = document.getElementById('trenDriverChart');
-  if(!canvas || typeof Chart === 'undefined') return;
-  const driverId = document.getElementById('trenDriverSelect').value;
-  const now = new Date();
-  const labels = [], keys = [];
-  for(let i=5; i>=0; i--){
-    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
-    keys.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`);
-    labels.push(BULAN_SHORT[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2));
-  }
-  const list = driverId ? Object.values(orders[driverId] || {}) : [];
-  const data = keys.map(key => list.filter(o=>o.tanggal.startsWith(key)).reduce((s,o)=>s+Number(o.nominal||0),0));
-
-  if(trenChartInstance) trenChartInstance.destroy();
-  trenChartInstance = new Chart(canvas.getContext('2d'), {
-    type: 'bar',
-    data: { labels, datasets: [{ label: 'Total Orderan', data, backgroundColor: '#FFC629', borderRadius:6 }] },
-    options: {
-      responsive: true,
-      plugins: { legend: { display:false } },
-      scales: { y: { ticks: { callback: v => 'Rp' + (v/1000) + 'rb' } } }
-    }
-  });
-}
 
 /* ===== Kalkulator Potongan ===== */
 const KALK_PERSEN_LIST = Array.from({length: 25-10+1}, (_, i) => 10 + i); // 10% s.d. 25%
