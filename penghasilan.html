@@ -46,7 +46,7 @@
 
   /* tabel per driver */
   .tbl-scroll{ overflow-x:auto; }
-  table.pg-tbl{ width:100%; border-collapse:collapse; min-width:620px; }
+  table.pg-tbl{ width:100%; border-collapse:collapse; min-width:720px; }
   .pg-tbl th{ text-align:right; font-size:10.5px; font-weight:700; letter-spacing:0.6px; text-transform:uppercase; color:var(--muted); padding:8px 10px; border-bottom:1px solid var(--line); }
   .pg-tbl th:first-child, .pg-tbl td:first-child{ text-align:left; }
   .pg-tbl td{ padding:11px 10px; border-bottom:1px solid var(--line); text-align:right; font-family:'JetBrains Mono',monospace; font-size:13px; }
@@ -61,6 +61,8 @@
   .pg-row .l-sub{ font-size:11.5px; color:var(--muted); margin-top:2px; }
   .pg-row .l-amt{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:14px; text-align:right; white-space:nowrap; color:var(--green); }
   .pg-empty{ color:var(--muted); font-size:13px; padding:10px 0; }
+  .tbl-pct{ width:62px; text-align:right; padding:5px 8px; background:rgba(255,255,255,0.8); color:var(--text); font-family:'JetBrains Mono',monospace; }
+  [data-theme="dark"] .tbl-pct, [data-theme="dark"] .pct-input{ background:rgba(44,35,14,0.72); color:var(--text); }
   .tbl-hint{ display:none; font-size:11px; color:var(--muted); margin-top:8px; }
 
   @media (max-width:760px){
@@ -180,7 +182,8 @@ function nextDay(iso){ const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.ge
 let drivers = {};
 let orders = {};
 let setoranData = {};
-let persenA = 15, persenB = 17;
+let persenNormal = 15;        // persen normal (bisa diubah manual)
+let persenOverride = {};      // persen manual per driver (kosong = pakai persen asli driver)
 
 /* ===== AUTH (admin saja) ===== */
 const MAIN_ADMIN_UIDS = ['BKAhNYWwNFbHe5QkYGraNPpmYBe2', 'DCr45UTPgzNR4PCG7Ouv7XgwdXE3'];
@@ -300,66 +303,84 @@ function renderStats(){
 }
 
 function renderPeriode(){
-  const rows = periodeTerkini();
-  const totalKotor = rows.reduce((s,r)=> s + r.kotor, 0);
-  const aktual = rows.reduce((s,r)=> s + r.kotor * r.persen/100, 0);
-  const A = totalKotor * persenA/100;
-  const B = totalKotor * persenB/100;
-
-  // tile mana yang paling besar diberi highlight
-  const nilai = { aktual, A, B };
-  const maxKey = Object.keys(nilai).reduce((m,k)=> nilai[k] > nilai[m] ? k : m, 'aktual');
+  const rows = periodeTerkini().map(r=>{
+    const pm = (persenOverride[r.driverId] != null) ? persenOverride[r.driverId] : r.persen;
+    return { ...r, pm, diedit: persenOverride[r.driverId] != null };
+  });
   const hasData = rows.length > 0;
-  const aktualPersenRata = totalKotor ? (aktual/totalKotor*100) : 0;
+  const totalKotor = rows.reduce((s,r)=> s + r.kotor, 0);
+  const sekarang = rows.reduce((s,r)=> s + r.kotor * r.pm/100, 0);
+  const normal = totalKotor * persenNormal/100;
+  const selisih = sekarang - normal;
+  const rataPersen = totalKotor ? (sekarang/totalKotor*100) : 0;
+  const anyEdit = rows.some(r=>r.diedit);
 
   document.getElementById('cmpGrid').innerHTML = `
-    <div class="cmp-tile ${hasData && maxKey==='aktual' ? 'best' : ''}">
-      <div class="t-label">Persen sekarang</div>
-      <div class="t-val">${rupiah(aktual)}</div>
-      <div class="t-sub">${hasData ? `rata-rata ${aktualPersenRata.toFixed(1)}% (sesuai persen tiap driver)` : 'belum ada orderan'}</div>
+    <div class="cmp-tile">
+      <div class="t-label">Persen mereka</div>
+      <div class="t-val">${rupiah(sekarang)}</div>
+      <div class="t-sub">${hasData ? `rata-rata ${rataPersen.toFixed(1)}% dari kotor ${rupiah(totalKotor)}` : 'belum ada orderan'}</div>
     </div>
-    <div class="cmp-tile ${hasData && maxKey==='A' ? 'best' : ''}">
-      <div class="t-label">Jika <input class="pct-input" id="inPersenA" type="number" min="0" max="100" step="0.5" value="${persenA}">%</div>
-      <div class="t-val">${rupiah(A)}</div>
-      <div class="t-sub">dari kotor ${rupiah(totalKotor)}</div>
+    <div class="cmp-tile">
+      <div class="t-label">Normal <input class="pct-input" id="inPersenNormal" type="number" min="0" max="100" step="0.5" value="${persenNormal}">%</div>
+      <div class="t-val">${rupiah(normal)}</div>
+      <div class="t-sub">kalau semua driver dipotong ${persenNormal}%</div>
     </div>
-    <div class="cmp-tile ${hasData && maxKey==='B' ? 'best' : ''}">
-      <div class="t-label">Jika <input class="pct-input" id="inPersenB" type="number" min="0" max="100" step="0.5" value="${persenB}">%</div>
-      <div class="t-val">${rupiah(B)}</div>
-      <div class="t-sub">dari kotor ${rupiah(totalKotor)}</div>
+    <div class="cmp-tile ${hasData ? 'best' : ''}">
+      <div class="t-label">Selisih</div>
+      <div class="t-val">${selisih>=0 ? '+' : '−'}${rupiah(Math.abs(selisih))}</div>
+      <div class="t-sub">persen mereka dibanding normal ${persenNormal}%</div>
     </div>
   `;
-  // input persen: render ulang pas diubah (fokus dijaga lewat event 'change')
-  document.getElementById('inPersenA').addEventListener('change', e=>{ const v = parseFloat(e.target.value); if(!isNaN(v)){ persenA = v; renderPeriode(); } });
-  document.getElementById('inPersenB').addEventListener('change', e=>{ const v = parseFloat(e.target.value); if(!isNaN(v)){ persenB = v; renderPeriode(); } });
+  document.getElementById('inPersenNormal').addEventListener('change', e=>{
+    const v = parseFloat(e.target.value);
+    if(!isNaN(v)){ persenNormal = v; renderPeriode(); }
+  });
 
-  const selisih = B - A;
   const diffEl = document.getElementById('cmpDiff');
   diffEl.innerHTML = hasData
-    ? `<span>Selisih ${persenB}% dibanding ${persenA}%</span><b style="color:${selisih>=0 ? 'var(--green)' : 'var(--danger)'};">${selisih>=0 ? '+' : '−'}${rupiah(Math.abs(selisih))}</b>
-       <span style="color:var(--muted); font-size:12px;">Driver menerima ${rupiah(totalKotor - A)} (${persenA}%) atau ${rupiah(totalKotor - B)} (${persenB}%)</span>`
+    ? `<span>Driver menerima <b>${rupiah(totalKotor - sekarang)}</b> (persen mereka) atau <b>${rupiah(totalKotor - normal)}</b> (normal ${persenNormal}%)</span>
+       ${anyEdit ? '<button class="btn btn-outline btn-sm" id="btnResetPersen">Kembalikan persen asli</button>' : '<span style="color:var(--muted); font-size:12px;">Persen tiap driver bisa kamu ubah langsung di tabel.</span>'}`
     : `<span style="color:var(--muted);">Belum ada orderan di periode terkini.</span>`;
+  const rb = document.getElementById('btnResetPersen');
+  if(rb) rb.addEventListener('click', ()=>{ persenOverride = {}; renderPeriode(); });
 
   const tbl = document.getElementById('periodeTable');
   if(!hasData){ tbl.innerHTML = ''; return; }
   tbl.innerHTML = `
     <thead><tr>
-      <th>Driver</th><th>Kotor</th><th>Sekarang</th><th>${persenA}%</th><th>${persenB}%</th>
+      <th>Driver</th><th>Kotor</th><th>Persen</th><th>Sekarang</th><th>Normal ${persenNormal}%</th><th>Selisih</th>
     </tr></thead>
     <tbody>
-      ${rows.map(r=>`
+      ${rows.map(r=>{
+        const skr = r.kotor * r.pm/100;
+        const nrm = r.kotor * persenNormal/100;
+        const sel = skr - nrm;
+        return `
         <tr>
           <td>${escapeHtml(r.nama)}<span class="sub">${r.start ? 'sejak ' + formatTgl(r.start) : 'sejak awal (belum pernah setor)'}</span></td>
           <td>${rupiah(r.kotor)}</td>
-          <td>${rupiah(r.kotor * r.persen/100)}<span class="sub">${r.persen}%</span></td>
-          <td>${rupiah(r.kotor * persenA/100)}</td>
-          <td>${rupiah(r.kotor * persenB/100)}</td>
-        </tr>`).join('')}
+          <td><input class="pct-input tbl-pct" type="number" min="0" max="100" step="0.5" value="${r.pm}" data-id="${r.driverId}">${r.diedit ? `<span class="sub">asli ${r.persen}%</span>` : ''}</td>
+          <td>${rupiah(skr)}</td>
+          <td>${rupiah(nrm)}</td>
+          <td style="color:${sel>0 ? 'var(--green)' : (sel<0 ? 'var(--danger)' : 'var(--muted)')}; font-weight:700;">${sel>0 ? '+' : (sel<0 ? '−' : '')}${rupiah(Math.abs(sel))}</td>
+        </tr>`;
+      }).join('')}
     </tbody>
     <tfoot><tr>
-      <td>Total</td><td>${rupiah(totalKotor)}</td><td>${rupiah(aktual)}</td><td>${rupiah(A)}</td><td>${rupiah(B)}</td>
+      <td>Total</td><td>${rupiah(totalKotor)}</td><td>${rataPersen.toFixed(1)}%</td><td>${rupiah(sekarang)}</td><td>${rupiah(normal)}</td>
+      <td style="color:${selisih>0 ? 'var(--green)' : (selisih<0 ? 'var(--danger)' : 'var(--muted)')};">${selisih>0 ? '+' : (selisih<0 ? '−' : '')}${rupiah(Math.abs(selisih))}</td>
     </tr></tfoot>
   `;
+  tbl.querySelectorAll('.tbl-pct').forEach(inp=>{
+    inp.addEventListener('change', e=>{
+      const v = parseFloat(e.target.value);
+      const id = e.target.dataset.id;
+      if(isNaN(v)){ delete persenOverride[id]; }
+      else { persenOverride[id] = v; }
+      renderPeriode();
+    });
+  });
 }
 
 function renderRiwayat(){
