@@ -137,7 +137,7 @@
     <section class="pg-section">
       <div class="pg-card">
         <h2>Periode Terkini — Perbandingan Persen</h2>
-        <div class="pg-desc" id="periodeDesc">Orderan yang belum disetor (dihitung dari sehari setelah setoran terakhir tiap driver sampai hari ini).</div>
+        <div class="pg-desc" id="periodeDesc">Orderan yang belum disetor dari driver yang masih aktif (dihitung dari sehari setelah setoran terakhir tiap driver sampai hari ini).</div>
         <div class="cmp-grid" id="cmpGrid"></div>
         <div class="cmp-diff" id="cmpDiff"></div>
         <div class="tbl-scroll"><table class="pg-tbl" id="periodeTable"></table></div>
@@ -167,6 +167,14 @@ function rupiah(n){ return 'Rp' + Math.round(n||0).toLocaleString('id-ID'); }
 function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function formatTgl(iso){ const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; }
+// Driver dianggap aktif sekarang kalau hari ini masuk salah satu periode aktifnya (kosong = aktif terus)
+function isDriverActiveNow(d){
+  const today = todayStr();
+  const periods = d.periodeAktif
+    ? Object.values(d.periodeAktif)
+    : [{ dari: d.aktifDari, sampai: d.aktifSampai }];
+  return periods.some(p => (p.dari || '0000-01-01') <= today && (p.sampai || '9999-12-31') >= today);
+}
 function nextDay(iso){ const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+1); return d.toISOString().slice(0,10); }
 
 let drivers = {};
@@ -255,6 +263,7 @@ function periodeTerkini(){
   const rows = [];
   Object.keys(drivers).forEach(driverId=>{
     const d = drivers[driverId];
+    if(!isDriverActiveNow(d)) return; // periode terkini cuma buat driver yang masih aktif
     const list = Object.values(setoranData[driverId] || {});
     const lastSampai = list.length ? list.map(s=>s.sampaiTanggal).filter(Boolean).sort().pop() : null;
     const start = lastSampai ? nextDay(lastSampai) : null;
