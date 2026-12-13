@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Penghasilan Admin — Seven Kurir</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#FFC629">
+<link rel="apple-touch-icon" href="LOGO%20SEVEN%20KURIR.png">
+<style>
+  .pg-wrap{ max-width:1180px; margin:0 auto; padding:0 32px; }
+  body.look-glass .hero h1{ max-width:760px; }
+  .pg-card{
+    background:var(--surface); border:1px solid rgba(255,255,255,0.85); border-radius:24px; padding:22px 22px 18px;
+    box-shadow:var(--shadow-lg); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  }
+  [data-theme="dark"] .pg-card{ border-color:rgba(var(--glow-rgb),0.20); }
+  .pg-section{ margin-top:22px; }
+  .pg-card h2{ font-family:'Poppins',sans-serif; font-size:20px; margin:0 0 4px; }
+  .pg-desc{ color:var(--muted); font-size:13px; margin-bottom:16px; line-height:1.5; }
+
+  /* kotak perbandingan persen */
+  .cmp-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:14px; }
+  .cmp-tile{
+    border-radius:20px; padding:16px 18px; background:rgba(255,255,255,0.62); border:1px solid var(--line);
+  }
+  [data-theme="dark"] .cmp-tile{ background:rgba(44,35,14,0.55); }
+  .cmp-tile .t-label{ font-size:11px; font-weight:700; letter-spacing:0.7px; text-transform:uppercase; color:var(--muted); display:flex; align-items:center; gap:8px; }
+  .cmp-tile .t-val{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:24px; margin-top:8px; color:var(--text); word-break:break-word; }
+  .cmp-tile .t-sub{ font-size:11.5px; color:var(--muted); margin-top:4px; }
+  .cmp-tile.best{ background:var(--gold-gradient); border-color:transparent; box-shadow:0 14px 28px -14px rgba(var(--glow-rgb),0.8); }
+  .cmp-tile.best .t-label, .cmp-tile.best .t-sub{ color:rgba(35,27,8,0.72); }
+  .cmp-tile.best .t-val{ color:#231B08; }
+  .pct-input{
+    width:58px; padding:4px 8px; border:1px solid var(--line); border-radius:9px; font-size:13px; font-weight:700;
+    background:rgba(255,255,255,0.8); color:#231B08; font-family:'Inter',sans-serif;
+  }
+  .cmp-diff{
+    display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:12px 16px; border-radius:16px; background:var(--surface-soft); font-size:13.5px; margin-bottom:18px;
+  }
+  .cmp-diff b{ font-family:'JetBrains Mono',monospace; font-size:15px; }
+
+  /* tabel per driver */
+  .tbl-scroll{ overflow-x:auto; }
+  table.pg-tbl{ width:100%; border-collapse:collapse; min-width:620px; }
+  .pg-tbl th{ text-align:right; font-size:10.5px; font-weight:700; letter-spacing:0.6px; text-transform:uppercase; color:var(--muted); padding:8px 10px; border-bottom:1px solid var(--line); }
+  .pg-tbl th:first-child, .pg-tbl td:first-child{ text-align:left; }
+  .pg-tbl td{ padding:11px 10px; border-bottom:1px solid var(--line); text-align:right; font-family:'JetBrains Mono',monospace; font-size:13px; }
+  .pg-tbl td:first-child{ font-family:'Inter',sans-serif; font-weight:600; font-size:13.5px; }
+  .pg-tbl td .sub{ display:block; font-family:'Inter',sans-serif; font-weight:400; font-size:10.5px; color:var(--muted); margin-top:2px; }
+  .pg-tbl tfoot td{ font-weight:800; border-bottom:none; padding-top:14px; font-size:13.5px; }
+  .pg-tbl tfoot td:first-child{ font-family:'Poppins',sans-serif; }
+
+  .pg-row{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .pg-row:last-child{ border-bottom:none; }
+  .pg-row .l-title{ font-weight:600; font-size:14px; }
+  .pg-row .l-sub{ font-size:11.5px; color:var(--muted); margin-top:2px; }
+  .pg-row .l-amt{ font-family:'JetBrains Mono',monospace; font-weight:700; font-size:14px; text-align:right; white-space:nowrap; color:var(--green); }
+  .pg-empty{ color:var(--muted); font-size:13px; padding:10px 0; }
+  .tbl-hint{ display:none; font-size:11px; color:var(--muted); margin-top:8px; }
+
+  @media (max-width:760px){
+    .pg-wrap{ padding:0 20px; }
+    .cmp-grid{ grid-template-columns:1fr; }
+    .cmp-tile .t-val{ font-size:21px; }
+    .tbl-hint{ display:block; }
+  }
+</style>
+</head>
+<body class="look-glass">
+
+<!-- ====== LOGIN SCREEN ====== -->
+<div class="login-wrap" id="loginScreen">
+  <div class="login-card">
+    <div class="plate"><img src="LOGO%20SEVEN%20KURIR.png" alt="Seven Kurir"></div>
+    <h1>Login Admin</h1>
+    <p>Seven Kurir — Penghasilan Admin</p>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="loginEmail" placeholder="admin@sevenkurir.com">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="loginPassword" placeholder="••••••••">
+    </div>
+    <div class="error-msg" id="loginError">Email atau password salah.</div>
+    <div class="success-msg" id="resetSuccess">Link reset password udah dikirim, cek email.</div>
+    <button class="btn btn-primary btn-block" id="btnDoLogin" style="margin-top:8px;">Masuk</button>
+    <div style="margin-top:12px;"><a href="#" id="btnForgotPassword" style="color:var(--muted); font-size:12.5px;">Lupa password?</a></div>
+    <div style="margin-top:8px;"><a href="admin.html" style="color:var(--muted); font-size:12.5px;">← Balik ke panel admin</a></div>
+  </div>
+</div>
+
+<!-- ====== HALAMAN (muncul setelah login) ====== -->
+<div id="pagePanel" style="display:none;">
+
+  <header class="topbar">
+    <a class="brand" href="admin.html">
+      <div class="plate"><img src="LOGO%20SEVEN%20KURIR.png" alt="Seven Kurir"></div>
+      <div>
+        <div class="brand-name">SEVEN KURIR</div>
+        <div class="brand-sub">Penghasilan Admin</div>
+      </div>
+    </a>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+      <div class="font-ctrl">
+        <button id="btnFontMinus" title="Perkecil teks">A−</button>
+        <button id="btnFontPlus" title="Perbesar teks">A+</button>
+      </div>
+      <div class="accent-picker">
+        <div class="accent-dot" data-accent="kuning" style="background:#FFC629;" title="Kuning"></div>
+        <div class="accent-dot" data-accent="biru" style="background:#4C9AFF;" title="Biru"></div>
+        <div class="accent-dot" data-accent="hijau" style="background:#3ECF8E;" title="Hijau"></div>
+        <div class="accent-dot" data-accent="ungu" style="background:#B18CFF;" title="Ungu"></div>
+        <div class="accent-dot" data-accent="pink" style="background:#FF8CC6;" title="Pink"></div>
+      </div>
+      <button class="theme-toggle" id="btnTheme" title="Ganti tema">🌙</button>
+      <button class="theme-toggle" id="btnCompact" title="Mode Padat">▤</button>
+      <a href="admin.html" class="btn btn-outline btn-sm">← Panel Admin</a>
+      <button class="btn btn-danger btn-sm" id="btnLogout">Logout</button>
+    </div>
+  </header>
+
+  <section class="hero" style="padding-bottom:0;">
+    <div class="hero-eyebrow" id="loggedInAs">Masuk sebagai admin</div>
+    <h1>Penghasilan <span class="hl">admin</span> dari <span class="hl-y">setoran</span>.</h1>
+    <div class="stats-row" id="statsRow"></div>
+  </section>
+
+  <div class="pg-wrap">
+
+    <!-- Periode terkini + perbandingan -->
+    <section class="pg-section">
+      <div class="pg-card">
+        <h2>Periode Terkini — Perbandingan Persen</h2>
+        <div class="pg-desc" id="periodeDesc">Orderan yang belum disetor (dihitung dari sehari setelah setoran terakhir tiap driver sampai hari ini).</div>
+        <div class="cmp-grid" id="cmpGrid"></div>
+        <div class="cmp-diff" id="cmpDiff"></div>
+        <div class="tbl-scroll"><table class="pg-tbl" id="periodeTable"></table></div>
+        <div class="tbl-hint">Geser tabel ke kanan buat lihat semua kolom →</div>
+      </div>
+    </section>
+
+    <!-- Riwayat potongan -->
+    <section class="pg-section" style="margin-bottom:34px;">
+      <div class="pg-card">
+        <h2>Riwayat Potongan Terbaru</h2>
+        <div class="pg-desc">Dari setoran yang sudah dibuat: kotor dikurangi bersih driver = bagian admin.</div>
+        <div id="riwayatList"></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>Seven Kurir · Penghasilan Admin · data tersimpan di Firebase</footer>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+function rupiah(n){ return 'Rp' + Math.round(n||0).toLocaleString('id-ID'); }
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function formatTgl(iso){ const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; }
+function nextDay(iso){ const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+1); return d.toISOString().slice(0,10); }
+
+let drivers = {};
+let orders = {};
+let setoranData = {};
+let persenA = 15, persenB = 17;
+
+/* ===== AUTH (admin saja) ===== */
+const MAIN_ADMIN_UIDS = ['BKAhNYWwNFbHe5QkYGraNPpmYBe2', 'DCr45UTPgzNR4PCG7Ouv7XgwdXE3'];
+let listenersAttached = false;
+auth.onAuthStateChanged(user=>{
+  if(user){
+    if(!MAIN_ADMIN_UIDS.includes(user.uid)){
+      auth.signOut().then(()=>{
+        document.getElementById('loginScreen').style.display='flex';
+        document.getElementById('pagePanel').style.display='none';
+        document.getElementById('loginError').textContent = `Akun ${user.email} gak punya akses ke halaman ini.`;
+        document.getElementById('loginError').style.display='block';
+      });
+      return;
+    }
+    document.getElementById('loginScreen').style.display='none';
+    document.getElementById('pagePanel').style.display='block';
+    document.getElementById('loggedInAs').textContent = 'Masuk sebagai ' + user.email;
+    if(!listenersAttached){ listenersAttached = true; attachListeners(); }
+  } else {
+    document.getElementById('loginScreen').style.display='flex';
+    document.getElementById('pagePanel').style.display='none';
+  }
+});
+
+document.getElementById('btnDoLogin').addEventListener('click', ()=>{
+  const email = document.getElementById('loginEmail').value.trim();
+  const pw = document.getElementById('loginPassword').value;
+  document.getElementById('loginError').style.display='none';
+  auth.signInWithEmailAndPassword(email, pw).catch(err=>{
+    document.getElementById('loginError').style.display='block';
+  });
+});
+document.getElementById('loginPassword').addEventListener('keydown', e=>{
+  if(e.key==='Enter') document.getElementById('btnDoLogin').click();
+});
+document.getElementById('btnForgotPassword').addEventListener('click', (e)=>{
+  e.preventDefault();
+  const email = document.getElementById('loginEmail').value.trim();
+  document.getElementById('loginError').style.display='none';
+  document.getElementById('resetSuccess').style.display='none';
+  if(!email){
+    document.getElementById('loginError').textContent = 'Isi email dulu di atas, baru klik "Lupa password?"';
+    document.getElementById('loginError').style.display='block';
+    return;
+  }
+  auth.sendPasswordResetEmail(email).then(()=>{
+    document.getElementById('resetSuccess').style.display='block';
+  }).catch(err=>{
+    document.getElementById('loginError').textContent = 'Gagal kirim reset: ' + err.message;
+    document.getElementById('loginError').style.display='block';
+  });
+});
+document.getElementById('btnLogout').addEventListener('click', ()=> auth.signOut());
+
+
+/* ===== DATA ===== */
+function attachListeners(){
+  db.ref('drivers').on('value', s=>{ drivers = s.val() || {}; renderAll(); });
+  db.ref('orders').on('value',  s=>{ orders  = s.val() || {}; renderAll(); });
+  db.ref('setoran').on('value', s=>{ setoranData = s.val() || {}; renderAll(); });
+}
+
+// daftar semua setoran jadi 1 array, lengkap dengan potongan admin
+function semuaSetoran(){
+  const out = [];
+  Object.keys(setoranData).forEach(driverId=>{
+    Object.keys(setoranData[driverId] || {}).forEach(id=>{
+      const s = setoranData[driverId][id];
+      const kotor = Number(s.totalKotor || 0);
+      const potongan = (s.totalBersih != null) ? kotor - Number(s.totalBersih) : kotor * (Number(s.persen||0)/100);
+      out.push({ id, driverId, ...s, kotor, potongan });
+    });
+  });
+  return out;
+}
+
+// periode terkini tiap driver: mulai sehari setelah setoran terakhir sampai hari ini
+function periodeTerkini(){
+  const rows = [];
+  Object.keys(drivers).forEach(driverId=>{
+    const d = drivers[driverId];
+    const list = Object.values(setoranData[driverId] || {});
+    const lastSampai = list.length ? list.map(s=>s.sampaiTanggal).filter(Boolean).sort().pop() : null;
+    const start = lastSampai ? nextDay(lastSampai) : null;
+    const kotor = Object.values(orders[driverId] || {})
+      .filter(o => !start || o.tanggal >= start)
+      .reduce((s,o)=> s + Number(o.nominal||0), 0);
+    if(kotor > 0){
+      rows.push({ driverId, nama: d.name, persen: Number(d.persen ?? 15), start, kotor });
+    }
+  });
+  rows.sort((a,b)=> b.kotor - a.kotor);
+  return rows;
+}
+
+function renderAll(){
+  renderStats();
+  renderPeriode();
+  renderRiwayat();
+}
+
+function renderStats(){
+  const all = semuaSetoran();
+  const today = todayStr();
+  const tahun = today.slice(0,4), bulan = today.slice(0,7);
+  const sum = f => all.filter(f).reduce((s,x)=> s + x.potongan, 0);
+  const total = sum(()=>true);
+  const thn = sum(x=> (x.sampaiTanggal||'').startsWith(tahun));
+  const bln = sum(x=> (x.sampaiTanggal||'').startsWith(bulan));
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat-card"><div class="label">Total Penghasilan</div><div class="value">${rupiah(total)}</div><div class="compare-note">${all.length} setoran, semua waktu</div></div>
+    <div class="stat-card"><div class="label">Tahun Ini</div><div class="value">${rupiah(thn)}</div><div class="compare-note">Setoran yang berakhir di ${tahun}</div></div>
+    <div class="stat-card"><div class="label">Bulan Ini</div><div class="value orange">${rupiah(bln)}</div><div class="compare-note">Setoran yang berakhir bulan ini</div></div>
+  `;
+}
+
+function renderPeriode(){
+  const rows = periodeTerkini();
+  const totalKotor = rows.reduce((s,r)=> s + r.kotor, 0);
+  const aktual = rows.reduce((s,r)=> s + r.kotor * r.persen/100, 0);
+  const A = totalKotor * persenA/100;
+  const B = totalKotor * persenB/100;
+
+  // tile mana yang paling besar diberi highlight
+  const nilai = { aktual, A, B };
+  const maxKey = Object.keys(nilai).reduce((m,k)=> nilai[k] > nilai[m] ? k : m, 'aktual');
+  const hasData = rows.length > 0;
+  const aktualPersenRata = totalKotor ? (aktual/totalKotor*100) : 0;
+
+  document.getElementById('cmpGrid').innerHTML = `
+    <div class="cmp-tile ${hasData && maxKey==='aktual' ? 'best' : ''}">
+      <div class="t-label">Persen sekarang</div>
+      <div class="t-val">${rupiah(aktual)}</div>
+      <div class="t-sub">${hasData ? `rata-rata ${aktualPersenRata.toFixed(1)}% (sesuai persen tiap driver)` : 'belum ada orderan'}</div>
+    </div>
+    <div class="cmp-tile ${hasData && maxKey==='A' ? 'best' : ''}">
+      <div class="t-label">Jika <input class="pct-input" id="inPersenA" type="number" min="0" max="100" step="0.5" value="${persenA}">%</div>
+      <div class="t-val">${rupiah(A)}</div>
+      <div class="t-sub">dari kotor ${rupiah(totalKotor)}</div>
+    </div>
+    <div class="cmp-tile ${hasData && maxKey==='B' ? 'best' : ''}">
+      <div class="t-label">Jika <input class="pct-input" id="inPersenB" type="number" min="0" max="100" step="0.5" value="${persenB}">%</div>
+      <div class="t-val">${rupiah(B)}</div>
+      <div class="t-sub">dari kotor ${rupiah(totalKotor)}</div>
+    </div>
+  `;
+  // input persen: render ulang pas diubah (fokus dijaga lewat event 'change')
+  document.getElementById('inPersenA').addEventListener('change', e=>{ const v = parseFloat(e.target.value); if(!isNaN(v)){ persenA = v; renderPeriode(); } });
+  document.getElementById('inPersenB').addEventListener('change', e=>{ const v = parseFloat(e.target.value); if(!isNaN(v)){ persenB = v; renderPeriode(); } });
+
+  const selisih = B - A;
+  const diffEl = document.getElementById('cmpDiff');
+  diffEl.innerHTML = hasData
+    ? `<span>Selisih ${persenB}% dibanding ${persenA}%</span><b style="color:${selisih>=0 ? 'var(--green)' : 'var(--danger)'};">${selisih>=0 ? '+' : '−'}${rupiah(Math.abs(selisih))}</b>
+       <span style="color:var(--muted); font-size:12px;">Driver menerima ${rupiah(totalKotor - A)} (${persenA}%) atau ${rupiah(totalKotor - B)} (${persenB}%)</span>`
+    : `<span style="color:var(--muted);">Belum ada orderan di periode terkini.</span>`;
+
+  const tbl = document.getElementById('periodeTable');
+  if(!hasData){ tbl.innerHTML = ''; return; }
+  tbl.innerHTML = `
+    <thead><tr>
+      <th>Driver</th><th>Kotor</th><th>Sekarang</th><th>${persenA}%</th><th>${persenB}%</th>
+    </tr></thead>
+    <tbody>
+      ${rows.map(r=>`
+        <tr>
+          <td>${escapeHtml(r.nama)}<span class="sub">${r.start ? 'sejak ' + formatTgl(r.start) : 'sejak awal (belum pernah setor)'}</span></td>
+          <td>${rupiah(r.kotor)}</td>
+          <td>${rupiah(r.kotor * r.persen/100)}<span class="sub">${r.persen}%</span></td>
+          <td>${rupiah(r.kotor * persenA/100)}</td>
+          <td>${rupiah(r.kotor * persenB/100)}</td>
+        </tr>`).join('')}
+    </tbody>
+    <tfoot><tr>
+      <td>Total</td><td>${rupiah(totalKotor)}</td><td>${rupiah(aktual)}</td><td>${rupiah(A)}</td><td>${rupiah(B)}</td>
+    </tr></tfoot>
+  `;
+}
+
+function renderRiwayat(){
+  const wrap = document.getElementById('riwayatList');
+  const list = semuaSetoran()
+    .sort((a,b)=> (b.dibuat||0) - (a.dibuat||0) || (b.sampaiTanggal||'').localeCompare(a.sampaiTanggal||''))
+    .slice(0, 12);
+  wrap.innerHTML = list.length ? list.map(s=>{
+    const nama = drivers[s.driverId] ? drivers[s.driverId].name : '(driver dihapus)';
+    return `
+      <div class="pg-row">
+        <div>
+          <div class="l-title">${escapeHtml(nama)}</div>
+          <div class="l-sub">${s.dariTanggal ? formatTgl(s.dariTanggal) : '?'} — ${s.sampaiTanggal ? formatTgl(s.sampaiTanggal) : '?'} · ${s.persen ?? '?'}% · Kotor ${rupiah(s.kotor)}</div>
+        </div>
+        <div class="l-amt">+${rupiah(s.potongan)}</div>
+      </div>`;
+  }).join('') : `<div class="pg-empty">Belum ada setoran yang dibuat.</div>`;
+}
+
+/* ===== Dark Mode ===== */
+function initTheme(){
+  const saved = localStorage.getItem('sk_theme') || 'light';
+  document.documentElement.setAttribute('data-theme', saved);
+  document.getElementById('btnTheme').textContent = saved === 'dark' ? '☀️' : '🌙';
+}
+document.getElementById('btnTheme').addEventListener('click', ()=>{
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('sk_theme', next);
+  document.getElementById('btnTheme').textContent = next === 'dark' ? '☀️' : '🌙';
+});
+initTheme();
+
+/* ===== Compact Mode ===== */
+function initCompact(){
+  const on = localStorage.getItem('sk_compact') === '1';
+  document.body.classList.toggle('compact-mode', on);
+  document.getElementById('btnCompact').style.opacity = on ? '1' : '0.55';
+}
+document.getElementById('btnCompact').addEventListener('click', ()=>{
+  const on = document.body.classList.toggle('compact-mode');
+  localStorage.setItem('sk_compact', on ? '1' : '0');
+  document.getElementById('btnCompact').style.opacity = on ? '1' : '0.55';
+});
+initCompact();
+
+/* ===== Font Size ===== */
+const FONT_SCALES = [0.9, 1, 1.1, 1.2];
+function applyFontScale(scale){
+  document.body.style.zoom = scale;
+  localStorage.setItem('sk_fontscale', scale);
+}
+function initFontSize(){
+  applyFontScale(parseFloat(localStorage.getItem('sk_fontscale')) || 1);
+}
+document.getElementById('btnFontMinus')?.addEventListener('click', ()=>{
+  const cur = parseFloat(document.body.style.zoom) || 1;
+  const idx = Math.max(0, FONT_SCALES.indexOf(cur) - 1);
+  applyFontScale(FONT_SCALES[idx] || FONT_SCALES[0]);
+});
+document.getElementById('btnFontPlus')?.addEventListener('click', ()=>{
+  const cur = parseFloat(document.body.style.zoom) || 1;
+  const idx = Math.min(FONT_SCALES.length-1, FONT_SCALES.indexOf(cur) + 1);
+  applyFontScale(FONT_SCALES[idx] || FONT_SCALES[FONT_SCALES.length-1]);
+});
+initFontSize();
+
+/* ===== Warna Aksen ===== */
+const ACCENT_PRESETS = {
+  kuning: { yellow:'#FFC629', deep:'#E6A800', gold1:'#FFE9A8', gold2:'#FFC629', gold3:'#E0A030', gold4:'#9C6B12', glow:'255,198,41' },
+  biru:   { yellow:'#4C9AFF', deep:'#2B6FD1', gold1:'#AFD3FF', gold2:'#4C9AFF', gold3:'#2B6FD1', gold4:'#1B4A8F', glow:'76,154,255' },
+  hijau:  { yellow:'#3ECF8E', deep:'#1FA870', gold1:'#A8F0D1', gold2:'#3ECF8E', gold3:'#1FA870', gold4:'#0F6B48', glow:'62,207,142' },
+  ungu:   { yellow:'#B18CFF', deep:'#8B5CF6', gold1:'#DCCBFF', gold2:'#B18CFF', gold3:'#8B5CF6', gold4:'#5B3BA8', glow:'177,140,255' },
+  pink:   { yellow:'#FF8CC6', deep:'#E85A9E', gold1:'#FFC9E3', gold2:'#FF8CC6', gold3:'#E85A9E', gold4:'#A83568', glow:'255,140,198' }
+};
+function applyAccent(name){
+  const p = ACCENT_PRESETS[name] || ACCENT_PRESETS.kuning;
+  const root = document.documentElement.style;
+  root.setProperty('--yellow', p.yellow);
+  root.setProperty('--yellow-deep', p.deep);
+  root.setProperty('--gold-1', p.gold1);
+  root.setProperty('--gold-2', p.gold2);
+  root.setProperty('--gold-3', p.gold3);
+  root.setProperty('--gold-4', p.gold4);
+  root.setProperty('--glow-rgb', p.glow);
+  localStorage.setItem('sk_accent', name);
+  document.querySelectorAll('.accent-dot').forEach(d=> d.classList.toggle('active', d.dataset.accent === name));
+}
+document.querySelectorAll('.accent-dot').forEach(dot=>{
+  dot.addEventListener('click', ()=> applyAccent(dot.dataset.accent));
+});
+applyAccent(localStorage.getItem('sk_accent') || 'kuning');
+
+/* ===== PWA Service Worker ===== */
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message', (event)=>{
+    if(event.data && event.data.type === 'SW_UPDATED'){
+      window.location.reload();
+    }
+  });
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(err=> console.log('SW gagal register:', err));
+  });
+}
+
+/* ===== Privacy Blur (blur data pas pindah tab) ===== */
+document.addEventListener('visibilitychange', ()=>{
+  document.body.classList.toggle('privacy-blur', document.hidden);
+});
+</script>
+</body>
+</html>

@@ -1,7 +1,8 @@
-const CACHE_NAME = 'seven-kurir-v9';
+const CACHE_NAME = 'seven-kurir-v10';
 const PRECACHE_URLS = [
   'index.html',
   'admin.html',
+  'penghasilan.html',
   'style.css',
   'manifest.json',
   'LOGO%20SEVEN%20KURIR.png'
