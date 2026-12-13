@@ -71,23 +71,6 @@
     <h1 style="font-size:28px;">Kelola orderan, setoran, dan kas.</h1>
   </section>
 
-<!-- ==== Ringkasan Penghasilan Admin ==== -->
-  <section class="section" style="padding-top:0;">
-    <div class="card">
-      <div class="section-head">
-        <h2>Penghasilan Admin</h2>
-        <a href="penghasilan.html" class="btn btn-primary btn-sm">Lihat detail & bandingkan persen →</a>
-      </div>
-      <div class="section-desc">Ringkasan potongan kamu. Periode terkini cuma menghitung driver yang masih aktif.</div>
-      <div class="mini-stats mini-stats-3" style="margin:0;">
-        <div class="mini-stat"><div class="lbl">Total (semua setoran)</div><div class="val" id="ringkasTotal">-</div></div>
-        <div class="mini-stat"><div class="lbl">Bulan ini</div><div class="val" id="ringkasBulan">-</div></div>
-        <div class="mini-stat"><div class="lbl">Periode terkini</div><div class="val" id="ringkasPeriode">-</div></div>
-      </div>
-      <div class="section-desc" id="ringkasNote" style="margin:10px 0 0;"></div>
-    </div>
-  </section>
-
 <!-- ==== Log Aktivitas ==== -->
   <section class="section" style="padding-top:0;">
     <div class="card">
@@ -485,19 +468,16 @@ function attachListeners(){
     populateDriverSelects();
     renderRecentOrders();
     renderDriverManage();
-    renderPenghasilanRingkas();
   });
   db.ref('orders').on('value', snap=>{
     orders = snap.val() || {};
     renderRecentOrders();
     updateSetoranPreview();
     renderManageOrderList();
-    renderPenghasilanRingkas();
   });
   db.ref('setoran').on('value', snap=>{
     setoranData = snap.val() || {};
     renderRiwayatSetoran();
-    renderPenghasilanRingkas();
   });
   db.ref('activityLog').on('value', snap=>{
     activityLog = snap.val() || {};
@@ -576,38 +556,6 @@ function renderActivityLog(){
       </div>
     </div>
   `).join('') : `<div class="empty-note">Belum ada aktivitas tercatat.</div>`;
-}
-
-/* ===== Ringkasan Penghasilan Admin (detail lengkap ada di penghasilan.html) ===== */
-function renderPenghasilanRingkas(){
-  const elTotal = document.getElementById('ringkasTotal');
-  if(!elTotal) return;
-  const nextDay = iso => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+1); return d.toISOString().slice(0,10); };
-  const bulan = todayStr().slice(0,7);
-  let total = 0, bln = 0, jml = 0;
-  Object.keys(setoranData).forEach(did=>{
-    Object.values(setoranData[did] || {}).forEach(s=>{
-      const kotor = Number(s.totalKotor || 0);
-      const pot = (s.totalBersih != null) ? kotor - Number(s.totalBersih) : kotor * (Number(s.persen||0)/100);
-      total += pot; jml++;
-      if((s.sampaiTanggal||'').startsWith(bulan)) bln += pot;
-    });
-  });
-  // periode terkini: driver aktif saja, mulai sehari setelah setoran terakhir
-  let kotorPeriode = 0, potPeriode = 0;
-  Object.keys(drivers).forEach(did=>{
-    if(!isDriverActiveNow(drivers[did])) return;
-    const list = Object.values(setoranData[did] || {});
-    const last = list.length ? list.map(s=>s.sampaiTanggal).filter(Boolean).sort().pop() : null;
-    const start = last ? nextDay(last) : null;
-    const kotor = Object.values(orders[did] || {}).filter(o=> !start || o.tanggal >= start).reduce((s,o)=> s + Number(o.nominal||0), 0);
-    kotorPeriode += kotor;
-    potPeriode += kotor * Number(drivers[did].persen ?? 15)/100;
-  });
-  elTotal.textContent = rupiah(total);
-  document.getElementById('ringkasBulan').textContent = rupiah(bln);
-  document.getElementById('ringkasPeriode').textContent = rupiah(potPeriode);
-  document.getElementById('ringkasNote').textContent = `${jml} setoran tercatat · kotor periode terkini ${rupiah(kotorPeriode)} (driver aktif)`;
 }
 
 // Driver dianggap aktif sekarang kalau hari ini masuk salah satu periode aktifnya (kosong = aktif terus)
